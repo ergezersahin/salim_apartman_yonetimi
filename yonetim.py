@@ -44,7 +44,12 @@ def verileri_yukle():
                     sheets["Sakinler"]["Sifre"] = [f"123{i}" for i in sheets["Sakinler"]["No"]]
             
             if "Demirbaslar" not in sheets:
-                sheets["Demirbaslar"] = pd.DataFrame(columns=["Demirbas Adi", "Adet", "Alis Tarihi", "Durumu", "Aciklama"])
+                sheets["Demirbaslar"] = pd.DataFrame(columns=["Demirbas Adi", "Adet", "Alis Tarihi", "Durumu", "Aciklama"]).astype(str)
+            else:
+                for col in ["Demirbas Adi", "Alis Tarihi", "Durumu", "Aciklama"]:
+                    if col in sheets["Demirbaslar"].columns:
+                        sheets["Demirbaslar"][col] = sheets["Demirbaslar"][col].fillna("").astype(str)
+
 
             varsayilan_ayarlar = [ 
                 {"Tip": "Daire", "Tutar": 500}, 
@@ -789,16 +794,22 @@ elif menu == "💸 Gider Girişi":
 
 elif menu == "🛋️ Demirbaş Envanteri":
     st.title("🛋️ Apartman Demirbaş Envanter Listesi")
+    df_deb = data["Demirbaslar"].copy()
+    for col in ["Demirbas Adi", "Alis Tarihi", "Durumu", "Aciklama"]:
+        if col in df_deb.columns:
+            df_deb[col] = df_deb[col].fillna("").astype(str)
     edited_demirbas = st.data_editor(
-        data["Demirbaslar"], 
+        df_deb, 
         num_rows="dynamic", 
         use_container_width=True,
         column_config={
+            "Demirbas Adi": st.column_config.TextColumn("Demirbaş Adı"),
             "Durumu": st.column_config.SelectboxColumn(
                 "Durumu",
                 options=["Sağlam", "Bakım Gerekiyor", "Hurda/Kullanılamaz"],
                 required=True
-            )
+            ),
+            "Aciklama": st.column_config.TextColumn("Açıklama")
         }
     )
     if st.button("💾 Demirbaş Listesini Kaydet"):
@@ -1002,12 +1013,31 @@ elif menu == "⚙️ Ayarlar":
             st.rerun() 
     with t4:
         st.subheader("🛋️ Demirbaş Yönetimi")
-        edited_deb = st.data_editor(data["Demirbaslar"], num_rows="dynamic", use_container_width=True)
+        df_deb_ayar = data["Demirbaslar"].copy()
+        for col in ["Demirbas Adi", "Alis Tarihi", "Durumu", "Aciklama"]:
+            if col in df_deb_ayar.columns:
+                df_deb_ayar[col] = df_deb_ayar[col].fillna("").astype(str)
+
+        edited_deb = st.data_editor(
+            df_deb_ayar, 
+            num_rows="dynamic", 
+            use_container_width=True,
+            column_config={
+                "Demirbas Adi": st.column_config.TextColumn("Demirbaş Adı"),
+                "Durumu": st.column_config.SelectboxColumn(
+                    "Durumu",
+                    options=["Sağlam", "Bakım Gerekiyor", "Hurda/Kullanılamaz"],
+                    required=True
+                ),
+                "Aciklama": st.column_config.TextColumn("Açıklama")
+            }
+        )
         if st.button("Demirbaş Tablosunu Kaydet"):
             data["Demirbaslar"] = edited_deb
             verileri_kaydet(data)
             st.success("Demirbaş listesi kaydedildi.")
             st.rerun()
+
     with t5: 
         st.subheader("👥 Sakin Listesi ve Daire Şifreleri") 
         if "Sifre" not in data["Sakinler"].columns:
