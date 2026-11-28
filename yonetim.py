@@ -1058,6 +1058,12 @@ if st.sidebar.button("🔒 Güvenli Çıkış / Oturumu Kapat", use_container_wi
 
 st.sidebar.markdown("---")
 st.sidebar.caption("👨‍💼 SALİM APARTMANI YÖNETİMİ")
-st.sidebar.caption("📅 " + datetime.now().strftime("%d.%m.%Y %H:%M"))
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import streamlit as st
+
+tr_saati = datetime.now(ZoneInfo("Europe/Istanbul"))
+st.sidebar.caption("📅 " + tr_saati.strftime("%d.%m.%Y %H:%M"))
+
 st.sidebar.markdown("---")
 st.sidebar.markdown("<p style='color: red; text-align: center; font-weight: bold;'>Bu program Şahin ERGEZER tarafından hazırlanmıştır (2026)</p>", unsafe_allow_html=True)
