@@ -8,6 +8,8 @@ from fpdf import FPDF  # fpdf2 kütüphanesi yüklü olmalıdır: pip install fp
 import plotly.express as px
 import re
 import shutil
+import base64
+import requests
 
 # --- GENEL AYARLAR ---
 APARTMAN_ADI = "SALİM APARTMANI YÖNETİM PLANI (2026)" 
@@ -99,10 +101,46 @@ def verileri_yukle():
         "Demirbaslar": pd.DataFrame(columns=["Demirbas Adi", "Adet", "Alis Tarihi", "Durumu", "Aciklama"])
     } 
 
-def verileri_kaydet(data_dict): 
-    with pd.ExcelWriter(EXCEL_FILE) as writer: 
-        for sheet_name, df in data_dict.items(): 
-            df.to_excel(writer, sheet_name=sheet_name, index=False) 
+def github_dosya_guncelle(dosya_yolu, commit_mesaji):
+    token = st.secrets.get("GITHUB_TOKEN") if hasattr(st, "secrets") else None
+    repo = st.secrets.get("GITHUB_REPO", "ergezersahin/salim_apartman_yonetimi") if hasattr(st, "secrets") else "ergezersahin/salim_apartman_yonetimi"
+    branch = st.secrets.get("GITHUB_BRANCH", "main") if hasattr(st, "secrets") else "main"
+    if not token or not os.path.exists(dosya_yolu):
+        return False, "Secrets eksik veya dosya yok"
+
+    url = f"https://api.github.com/repos/{repo}/contents/{dosya_yolu}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    }
+
+    sha = None
+    r_get = requests.get(url, headers=headers, params={"ref": branch}, timeout=15)
+    if r_get.status_code == 200:
+        sha = r_get.json().get("sha")
+
+    with open(dosya_yolu, "rb") as f:
+        icerik_b64 = base64.b64encode(f.read()).decode("utf-8")
+
+    payload = {"message": commit_mesaji, "content": icerik_b64, "branch": branch}
+    if sha:
+        payload["sha"] = sha
+
+    r_put = requests.put(url, headers=headers, json=payload, timeout=20)
+    return r_put.status_code in (200, 201), r_put.text
+
+def verileri_kaydet(data_dict):
+    with pd.ExcelWriter(EXCEL_FILE, engine="openpyxl") as writer:
+        for sheet_name, df in data_dict.items():
+            df.to_excel(writer, sheet_name=sheet_name, index=False)
+
+    ok, detay = github_dosya_guncelle(
+        EXCEL_FILE,
+        f"Veri guncelleme: {datetime.now().strftime('%d.%m.%Y %H:%M')}"
+    )
+    if not ok and hasattr(st, "secrets") and "GITHUB_TOKEN" in st.secrets:
+        st.warning(f"Yerel kaydedildi ama GitHub senkronu başarısız: {detay}")
+
 
 def get_config(data, tip): 
     ayarlar = data.get("Ayarlar", pd.DataFrame())
